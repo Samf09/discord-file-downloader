@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Discord File Downloader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Animated background particles -->
+  <div class="bg-particles" id="particles"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-section">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Discord File Downloader</h1>
+          <p class="subtitle">Téléchargez tous les fichiers d'un salon Discord</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Config Panel -->
+    <section class="config-panel" id="configPanel">
+      <div class="config-grid">
+        <div class="input-group">
+          <label for="tokenInput">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            Token Discord
+          </label>
+          <input type="password" id="tokenInput" placeholder="Votre token utilisateur Discord" autocomplete="off">
+          <button class="toggle-visibility" id="toggleToken" title="Afficher/Masquer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <div class="input-row">
+          <div class="input-group">
+            <label for="guildInput">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+              </svg>
+              Server ID
+            </label>
+            <input type="text" id="guildInput" placeholder="ID du serveur Discord">
+          </div>
+          <div class="input-group">
+            <label for="channelInput">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M4 11a9 9 0 0 1 9 9"/>
+                <path d="M4 4a16 16 0 0 1 16 16"/>
+                <circle cx="5" cy="19" r="1"/>
+              </svg>
+              Channel ID
+            </label>
+            <input type="text" id="channelInput" placeholder="ID du salon Discord">
+          </div>
+        </div>
+      </div>
+      <button class="btn-primary" id="fetchBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+          <polyline points="23 4 23 10 17 10"/>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+        Scanner le salon
+      </button>
+    </section>
+
+    <!-- Status Bar -->
+    <section class="status-bar" id="statusBar" style="display:none">
+      <div class="status-info">
+        <div class="status-item" id="guildInfo">
+          <div class="status-icon guild-icon"></div>
+          <span>-</span>
+        </div>
+        <div class="status-item" id="channelInfo">
+          <span class="channel-hash">#</span>
+          <span>-</span>
+        </div>
+      </div>
+      <div class="status-stats">
+        <div class="stat-badge">
+          <span class="stat-number" id="totalMessages">0</span>
+          <span class="stat-label">messages</span>
+        </div>
+        <div class="stat-badge accent">
+          <span class="stat-number" id="totalFiles">0</span>
+          <span class="stat-label">fichiers</span>
+        </div>
+        <div class="stat-badge">
+          <span class="stat-number" id="totalSize">0 B</span>
+          <span class="stat-label">taille totale</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading State -->
+    <section class="loading-section" id="loadingSection" style="display:none">
+      <div class="loader-ring">
+        <div></div><div></div><div></div><div></div>
+      </div>
+      <p class="loading-text">Scan des messages en cours...</p>
+      <p class="loading-sub" id="loadingSub">Récupération des fichiers attachés</p>
+    </section>
+
+    <!-- Toolbar -->
+    <section class="toolbar" id="toolbar" style="display:none">
+      <!-- Row 1: Search + Sort + Actions -->
+      <div class="toolbar-row">
+        <div class="toolbar-left">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="searchInput" placeholder="Rechercher un fichier..." autocomplete="off">
+            <span class="search-count" id="searchCount"></span>
+          </div>
+          <div class="sort-dropdown" id="sortDropdown">
+            <button class="sort-btn" id="sortBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/>
+              </svg>
+              Trier
+              <span class="sort-label" id="sortLabel">Date ↓</span>
+            </button>
+            <div class="sort-menu" id="sortMenu">
+              <div class="sort-menu-title">Trier par</div>
+              <button class="sort-option active" data-sort="date" data-dir="desc">📅 Date (récent → ancien)</button>
+              <button class="sort-option" data-sort="date" data-dir="asc">📅 Date (ancien → récent)</button>
+              <div class="sort-divider"></div>
+              <button class="sort-option" data-sort="name" data-dir="asc">🔤 Nom (A → Z)</button>
+              <button class="sort-option" data-sort="name" data-dir="desc">🔤 Nom (Z → A)</button>
+              <div class="sort-divider"></div>
+              <button class="sort-option" data-sort="size" data-dir="desc">📦 Taille (grand → petit)</button>
+              <button class="sort-option" data-sort="size" data-dir="asc">📦 Taille (petit → grand)</button>
+              <div class="sort-divider"></div>
+              <button class="sort-option" data-sort="type" data-dir="asc">🏷️ Type (A → Z)</button>
+              <button class="sort-option" data-sort="author" data-dir="asc">👤 Auteur (A → Z)</button>
+            </div>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn-secondary" id="selectAllBtn">Tout sélectionner</button>
+          <button class="btn-accent" id="downloadSelectedBtn" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Télécharger (<span id="selectedCount">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Type filters + Advanced toggle -->
+      <div class="toolbar-row">
+        <div class="toolbar-left">
+          <div class="filter-group">
+            <button class="filter-btn active" data-filter="all">Tous <span class="filter-count" id="countAll">0</span></button>
+            <button class="filter-btn" data-filter="image">🖼️ Images <span class="filter-count" id="countImage">0</span></button>
+            <button class="filter-btn" data-filter="video">🎬 Vidéos <span class="filter-count" id="countVideo">0</span></button>
+            <button class="filter-btn" data-filter="audio">🎵 Audio <span class="filter-count" id="countAudio">0</span></button>
+            <button class="filter-btn" data-filter="other">📄 Autres <span class="filter-count" id="countOther">0</span></button>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn-secondary" id="advancedToggle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+              <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+              <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+              <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/>
+              <line x1="17" y1="16" x2="23" y2="16"/>
+            </svg>
+            Filtres avancés
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 3: Advanced Filters (collapsible) -->
+      <div class="advanced-filters" id="advancedFilters">
+        <div class="adv-filter-grid">
+          <div class="adv-filter-item">
+            <label>📦 Taille minimum</label>
+            <div class="adv-input-row">
+              <input type="number" id="sizeMin" placeholder="0" min="0" step="1">
+              <select id="sizeMinUnit">
+                <option value="1024">KB</option>
+                <option value="1048576" selected>MB</option>
+                <option value="1073741824">GB</option>
+              </select>
+            </div>
+          </div>
+          <div class="adv-filter-item">
+            <label>📦 Taille maximum</label>
+            <div class="adv-input-row">
+              <input type="number" id="sizeMax" placeholder="∞" min="0" step="1">
+              <select id="sizeMaxUnit">
+                <option value="1024">KB</option>
+                <option value="1048576" selected>MB</option>
+                <option value="1073741824">GB</option>
+              </select>
+            </div>
+          </div>
+          <div class="adv-filter-item">
+            <label>📅 Date début</label>
+            <input type="date" id="dateFrom">
+          </div>
+          <div class="adv-filter-item">
+            <label>📅 Date fin</label>
+            <input type="date" id="dateTo">
+          </div>
+          <div class="adv-filter-item wide">
+            <label>🏷️ Extensions (séparées par virgule)</label>
+            <input type="text" id="extFilter" placeholder="ex: png, mp4, zip, pdf">
+          </div>
+          <div class="adv-filter-item wide">
+            <label>👤 Auteur (contient)</label>
+            <input type="text" id="authorFilter" placeholder="ex: username">
+          </div>
+        </div>
+        <div class="adv-filter-actions">
+          <button class="btn-primary adv-apply" id="applyAdvanced">Appliquer les filtres</button>
+          <button class="btn-secondary" id="resetAdvanced">Réinitialiser</button>
+          <span class="adv-filter-result" id="advFilterResult"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats Bar -->
+    <section class="stats-bar" id="statsBar" style="display:none">
+      <div class="stats-chips" id="statsChips"></div>
+    </section>
+
+    <!-- Log Panel -->
+    <section class="log-panel" id="logPanel">
+      <div class="log-header">
+        <div class="log-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <polyline points="4 17 10 11 4 5"/>
+            <line x1="12" y1="19" x2="20" y2="19"/>
+          </svg>
+          Console
+        </div>
+        <div class="log-actions">
+          <span class="log-count" id="logCount">0 lignes</span>
+          <button class="log-toggle" id="logToggle" title="Réduire/Agrandir">▼</button>
+          <button class="log-clear" id="logClear" title="Effacer">✕</button>
+        </div>
+      </div>
+      <div class="log-body" id="logBody"></div>
+    </section>
+
+    <!-- File Grid -->
+    <section class="file-grid" id="fileGrid"></section>
+
+    <!-- Empty State -->
+    <section class="empty-state" id="emptyState" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="64" height="64">
+        <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+        <polyline points="13 2 13 9 20 9"/>
+      </svg>
+      <p>Aucun fichier trouvé dans ce salon</p>
+    </section>
+
+    <!-- Error Toast -->
+    <div class="toast" id="toast">
+      <span id="toastMsg"></span>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
