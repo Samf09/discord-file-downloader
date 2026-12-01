@@ -15,6 +15,7 @@ The app runs on your own machine. It serves a browser interface, proxies Discord
 - Advanced filters for size range, date range, extension, and author.
 - Sort by date, name, size, type, or author.
 - Select files and download them as a single ZIP archive.
+- Compare scans against a previously completed ZIP and download a combined ZIP containing its existing media plus successfully downloaded new attachments.
 - Download individual files directly.
 - Lazy rendering for large result sets.
 - Basic Discord rate-limit retry handling.
@@ -68,10 +69,13 @@ The server listens on port `3847` by default.
 3. Enter your Discord authorization value.
 4. Enter the channel ID you want to scan.
 5. Optionally enter the server ID to display server information.
-6. Click the scan button.
-7. Wait while the app scans messages and collects attachments.
-8. Search, sort, and filter the discovered files.
-9. Select files and download them as a ZIP, or download individual files.
+6. For a repeat download, choose the previously completed ZIP for that same channel. Leave it blank on the first download; all scanned attachments will be selected.
+7. Click the scan button and wait while the app scans messages and collects attachments.
+8. On repeat scans, only attachment IDs absent from that ZIP are selected. Known attachments remain visible and can be included again with Select all.
+9. Search, sort, and filter the discovered files.
+10. Download the selected files as a ZIP, or download individual files.
+
+Every generated ZIP contains `discord-file-downloader.json`, with the channel ID and attachment IDs represented by the combined archive. The selected prior ZIP is uploaded only when preparing the combined download, validated against the requested channel, and held in a temporary server-side file until the download completes, fails, or the ZIP session expires after 10 minutes. It is not retained as download history. Legacy ZIPs without identity metadata and ZIPs for another channel are rejected because filenames and URLs are not reliable attachment identities. Only newly selected attachments are fetched from Discord; prior media entries are streamed from the uploaded ZIP. A scan alone does not count as a completed download; use the resulting ZIP after its download finishes.
 
 ## Finding Discord IDs
 
@@ -107,10 +111,10 @@ During scanning, the server sends progress updates to the browser with Server-Se
 
 ZIP downloads are prepared in two steps:
 
-1. The browser sends the selected file list to `/api/prepare-zip`.
-2. The browser opens `/api/download-zip/:sessionId`, and the server streams a ZIP archive.
+1. The browser sends the selected file list and, when selected, the previous ZIP to `/api/prepare-zip` as multipart form data. The previous ZIP is written to a temporary file rather than buffered as JSON or base64.
+2. The browser opens `/api/download-zip/:sessionId`; the server streams prior media entries and successful new downloads into a new ZIP, then writes merged identity metadata.
 
-ZIP sessions are temporary, stored in memory, and automatically removed after 10 minutes. Each ZIP session is also removed after it is used.
+ZIP session details are temporary and stored in memory. Uploaded prior ZIP files are deleted after successful or failed downloads and automatically removed when the session expires after 10 minutes. Each ZIP session is also removed after it is used. The user's local prior ZIP is never modified or overwritten.
 
 ## API Routes
 
@@ -160,7 +164,9 @@ Query parameters:
 
 ### `POST /api/prepare-zip`
 
-Creates a temporary ZIP session for a selected list of files.
+Creates a temporary ZIP session for selected new files and an optional prior ZIP.
+
+For initial downloads, send a JSON body as shown below. For combined downloads, send multipart form data with a `payload` field containing the same JSON object and an optional `previousZip` file field. The uploaded archive must contain valid `discord-file-downloader.json` channel and attachment-ID metadata.
 
 Request body:
 
@@ -168,21 +174,23 @@ Request body:
 {
   "files": [
     {
+      "id": "discord attachment id",
       "url": "https://cdn.discordapp.com/...",
       "filename": "example.png"
     }
-  ]
+  ],
+  "channelId": "discord channel id"
 }
 ```
 
 ### `GET /api/download-zip/:sessionId`
 
-Streams the selected files as `discord-files.zip`.
+Streams prior ZIP media entries plus successfully fetched selected files as a new combined ZIP. The prior ZIP itself is not changed.
 
 ## Limitations
 
 - The app scans message history through Discord's paginated messages endpoint, so very large channels can take time.
-- ZIP generation happens in memory and through live streams. Very large downloads depend on your network, memory, and Discord CDN availability.
+- ZIP generation and prior-archive copying use streams; the uploaded prior ZIP is stored temporarily on disk. Very large downloads depend on available temporary disk space, your network, and Discord CDN availability.
 - Attachment URLs may expire or become unavailable.
 - If Discord rate-limits requests, the server waits and retries a limited number of times.
 - The app is designed for local use. It is not hardened for public deployment.
@@ -241,11 +249,19 @@ node --check server.js
 node --check public/app.js
 ```
 
+Run the tests:
+
+```bash
+npm test
+```
+
 ## Dependencies
 
 - `express`: local HTTP server and API routes
 - `node-fetch`: HTTP requests to Discord and file URLs
 - `archiver`: streaming ZIP archive generation
+- `yauzl`: lazy streaming reads from uploaded prior ZIPs
+- `busboy`: multipart upload parsing
 
 ## Security Checklist Before Deployment
 
